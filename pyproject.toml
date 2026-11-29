@@ -10,6 +10,25 @@ requires-python = ">=3.11"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
+keywords = ["aiogram", "telegram", "telegram-bot", "screens", "declarative"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/DavisDmitry/aiogram-screens"
+Repository = "https://github.com/DavisDmitry/aiogram-screens"
+Issues = "https://github.com/DavisDmitry/aiogram-screens/issues"
+Changelog = "https://github.com/DavisDmitry/aiogram-screens/releases"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
