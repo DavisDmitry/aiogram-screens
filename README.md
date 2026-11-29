@@ -28,18 +28,14 @@ async def start(message: Message) -> SendMessage:
 
 ## Installation
 
-The package is not published on PyPI yet. Install it from GitHub:
-
 ```sh
-uv add git+https://github.com/DavisDmitry/aiogram-screens.git
-# or
-pip install git+https://github.com/DavisDmitry/aiogram-screens.git
+pip install aiogram-screens
 ```
 
-To pin a specific commit or tag, append it after `@`:
+To install the latest unreleased version from `main`, install it from GitHub:
 
 ```sh
-uv add git+https://github.com/DavisDmitry/aiogram-screens.git@<commit-or-tag>
+pip install git+https://github.com/DavisDmitry/aiogram-screens.git
 ```
 
 Requires Python 3.11+ and aiogram 3.33+.
