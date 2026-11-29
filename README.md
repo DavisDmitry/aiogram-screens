@@ -5,10 +5,10 @@
 Declarative screens for [aiogram 3](https://github.com/aiogram/aiogram) bots.
 
 A **screen** is a small frozen class that describes one bot message: its fields
-are the data, `create_text()` (or `create_widget()`) and `create_reply_markup()`
-turn that data into a message. A screen doesn't send anything by itself — it
-builds aiogram methods (`SendMessage`, `EditMessageText`, …) that you return
-from a handler or await with a bot.
+are the data, its `create_*()` methods and `create_reply_markup()` turn that
+data into a message. A screen doesn't send anything by itself — it builds
+aiogram methods (`SendMessage`, `SendPhoto`, `EditMessageText`, …) that you
+return from a handler or await with a bot.
 
 ```python
 from aiogram_screens import TextMessageScreen
@@ -50,6 +50,8 @@ Requires Python 3.11+ and aiogram 3.33+.
 |---|---|---|
 | `TextMessageScreen[T]` | `send()` | Messages that are only sent |
 | `EditableTextMessageScreen[T]` | `send()`, `edit()` → `EditMessageText` | Messages that are sent and later edited in place |
+| `MediaMessageScreen[T]` | `send()` | Photo, video, animation, audio, document and live photo messages |
+| `EditableMediaMessageScreen[T]` | `send()`, `edit_media()` → `EditMessageMedia` | Media messages that are sent and later edited in place |
 | `WidgetScreen` | `send()` → `SendWidget` | [Widgets](https://core.telegram.org/bots/api#sendwidget) |
 | `CallbackQueryAnswerScreen` | `answer()` → `AnswerCallbackQuery` | Callback query notifications and alerts |
 
@@ -89,6 +91,73 @@ write `TextMessageScreen[str]`, not `TextMessageScreen`.
 
 `parse_mode` and `link_preview_options` apply only to text messages; a rich
 message carries its formatting itself.
+
+### Media messages
+
+Media screens follow the same idea: the screen is generic over the media type,
+and the type decides what `send()` builds.
+
+| Screen | `create_media()` returns | `send()` builds |
+|---|---|---|
+| `MediaMessageScreen[InputMediaPhoto]` | `InputMediaPhoto` | `SendPhoto` |
+| `MediaMessageScreen[InputMediaVideo]` | `InputMediaVideo` | `SendVideo` |
+| `MediaMessageScreen[InputMediaAnimation]` | `InputMediaAnimation` | `SendAnimation` |
+| `MediaMessageScreen[InputMediaAudio]` | `InputMediaAudio` | `SendAudio` |
+| `MediaMessageScreen[InputMediaDocument]` | `InputMediaDocument` | `SendDocument` |
+| `MediaMessageScreen[InputMediaLivePhoto]` | `InputMediaLivePhoto` | `SendLivePhoto` |
+
+`create_media()` returns an aiogram `InputMedia*` object, so the file, caption
+and media metadata are declared together:
+
+```python
+from aiogram.types import (
+    FSInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InputMediaPhoto,
+)
+
+from aiogram_screens import EditableMediaMessageScreen
+
+
+class Product(EditableMediaMessageScreen[InputMediaPhoto]):
+    name: str
+    price: int
+
+    def create_media(self) -> InputMediaPhoto:
+        return InputMediaPhoto(
+            media=FSInputFile(f"products/{self.name}.jpg"),
+            caption=f"<b>{self.name}</b>: {self.price} ₽",
+            parse_mode="HTML",
+        )
+
+    def create_reply_markup(self) -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="Buy", callback_data=f"buy:{self.name}"
+                    )
+                ]
+            ]
+        )
+
+
+Product(name="tea", price=100).send(chat_id)  # SendPhoto
+Product(name="tea", price=100).edit_media(message=message)  # EditMessageMedia
+```
+
+Like text screens, there are no separate classes per media kind: the type
+parameter is the only difference, just as `TextMessageScreen[str]` and
+`TextMessageScreen[InputRichMessage]` share one class.
+
+The caption, `parse_mode`, entities and media-specific fields (`duration`,
+`width`, `has_spoiler`, …) belong to the `InputMedia*` object. `send()` only
+takes message-level options such as `reply_parameters`,
+`disable_notification` and `business_connection_id`.
+
+All six media types are also accepted by `EditMessageMedia`, so an editable
+media screen can always edit its own message.
 
 ### Widgets
 
@@ -230,9 +299,9 @@ await Saved().answer(query)  # AnswerCallbackQuery
 ```
 
 `answer()` uses only the text — the reply markup of the message roles is
-ignored. Bases of different kinds can't be combined: a text screen and a widget
-screen disagree on what a screen holds, so only the first base in the MRO would
-be used.
+ignored. Bases of different kinds can't be combined: a text, media and widget
+screen each disagree on what a screen holds, so only the first base in the MRO
+would be used.
 
 ## Sending, editing, answering
 
@@ -249,6 +318,21 @@ screen.edit(inline_message_id=inline_message_id)
 `link_preview_options`, `reply_parameters`, `business_connection_id`, …).
 `edit(message=...)` takes the chat, message id and business connection from the
 message.
+
+An editable media screen has `edit_media()` with the same three targeting
+forms; the media itself (including its caption) comes from the screen:
+
+```python
+screen.send(chat_id)  # SendPhoto
+screen.edit_media(message=message)  # EditMessageMedia
+screen.edit_media(chat_id=chat_id, message_id=message_id)
+screen.edit_media(inline_message_id=inline_message_id)
+```
+
+Both edit methods accept only an inline keyboard, which is why the `Editable*`
+bases narrow `create_reply_markup()` to `InlineKeyboardMarkup | None`: a type
+checker rejects a reply keyboard in an editable screen. A plain
+`TextMessageScreen` or `MediaMessageScreen` can still use one.
 
 ```python
 from aiogram_screens import CallbackQueryAnswerScreen
@@ -296,7 +380,7 @@ async def increment(query: CallbackQuery) -> TelegramMethod[Any] | None:
 | Method | What happens to the old message | New message |
 |---|---|---|
 | `replace(message)` | Deleted; if deleting fails, its keyboard is removed instead | Sent |
-| `edit_or_replace(message)` | Edited in place if the screen is an `EditableTextMessageScreen` and the message is an accessible text or rich message; otherwise as `replace` (a media message can't be edited into a text one) | Sent only on fallback |
+| `edit_or_replace(message)` | Edited in place if the screen matches the message: an `EditableTextMessageScreen` edits text and rich messages with `EditMessageText`, an `EditableMediaMessageScreen` edits media (or text and rich messages) with `EditMessageMedia`; otherwise as `replace` | Sent only on fallback |
 | `new(message)` | Its keyboard is removed | Sent; with `reply_parameters=NewReplyParameters(...)` it replies to the old message |
 
 A `WidgetScreen` is supported by all three methods. A widget message can't be
@@ -304,6 +388,13 @@ edited in place, so `edit_or_replace()` always replaces it. Because `SendWidget`
 has no fields for a business connection or a direct messages topic, all three
 methods raise `ValueError` when the old message belongs to one — *before* the
 old message is touched.
+
+Media screens are supported by all three methods. `edit_or_replace()` uses
+`EditMessageMedia` when the screen is editable and the old message is one that
+Telegram can edit into media (text, rich, photo, video, animation, audio,
+document or live photo). Stickers, voice notes, video notes, widgets and
+inaccessible messages are replaced instead. `replace()` and `new()` copy the
+old message's business connection, thread and topic just like text screens.
 
 > [!IMPORTANT]
 > The old message is deleted (or its keyboard removed) **immediately**, when you
@@ -329,6 +420,25 @@ if not ok:
 API errors are logged as `WARNING` to the `aiogram_screens.safe` logger. Other
 exceptions are re-raised; pass `raise_non_api_error=False` to log them as
 `ERROR` instead. `log_level_resolver` overrides the level per exception.
+
+## `BufferInputFile`
+
+`BufferInputFile` uploads from an already opened binary stream, reading it in
+chunks instead of loading the whole file into memory:
+
+```python
+from aiogram.types import InputMediaDocument
+
+from aiogram_screens import BufferInputFile
+
+with open("report.pdf", "rb") as buffer:
+    document = InputMediaDocument(media=BufferInputFile(buffer, filename="report.pdf"))
+    await bot.send_document(chat_id, document=document)  # or screen.send(chat_id)
+```
+
+Unlike `FSInputFile` it takes an open file object rather than a path, and unlike
+`BufferedInputFile` it doesn't need the file contents as `bytes`. The stream is
+read from its current position and must stay open until the request is sent.
 
 ## Development
 

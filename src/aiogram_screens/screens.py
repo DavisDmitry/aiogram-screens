@@ -16,9 +16,16 @@ from typing import (
 from aiogram.client.default import Default
 from aiogram.methods import (
     AnswerCallbackQuery,
+    EditMessageMedia,
     EditMessageText,
+    SendAnimation,
+    SendAudio,
+    SendDocument,
+    SendLivePhoto,
     SendMessage,
+    SendPhoto,
     SendRichMessage,
+    SendVideo,
     SendWidget,
 )
 from aiogram.types import (
@@ -26,6 +33,12 @@ from aiogram.types import (
     ChatIdUnion,
     EphemeralMessageParameters,
     InlineKeyboardMarkup,
+    InputMediaAnimation,
+    InputMediaAudio,
+    InputMediaDocument,
+    InputMediaLivePhoto,
+    InputMediaPhoto,
+    InputMediaVideo,
     InputRichMessage,
     LinkPreviewOptions,
     Message,
@@ -302,6 +315,289 @@ class EditableTextMessageScreen(Generic[TextT], TextMessageScreen[TextT]):
             link_preview_options=link_preview_options,
             reply_markup=cast(InlineKeyboardMarkup | None, reply_markup),
             rich_message=rich_message,
+        )
+
+
+# Media a screen can send. These are exactly the types EditMessageMedia
+# accepts, so an editable media screen can always edit its own message.
+MediaT = TypeVar(
+    "MediaT",
+    InputMediaAnimation,
+    InputMediaAudio,
+    InputMediaDocument,
+    InputMediaLivePhoto,
+    InputMediaPhoto,
+    InputMediaVideo,
+)
+
+
+class _MediaScreenValues(Generic[MediaT], NamedTuple):
+    media: MediaT
+    reply_markup: InlineKeyboardMarkup | ReplyKeyboardMarkup | None
+
+
+class MediaMessageScreen(Generic[MediaT], BaseScreen[_MediaScreenValues[MediaT]]):
+    @abc.abstractmethod
+    def create_media(self) -> MediaT:
+        pass
+
+    def create_reply_markup(self) -> InlineKeyboardMarkup | ReplyKeyboardMarkup | None:
+        return None
+
+    def _create_values(self) -> _MediaScreenValues[MediaT]:
+        return _MediaScreenValues(self.create_media(), self.create_reply_markup())
+
+    @overload
+    def send(
+        self: MediaMessageScreen[InputMediaPhoto],
+        chat_id: ChatIdUnion,
+        *,
+        business_connection_id: str | None = ...,
+        message_thread_id: int | None = ...,
+        direct_messages_topic_id: int | None = ...,
+        disable_notification: bool | None = ...,
+        protect_content: bool | Default | None = ...,
+        allow_paid_broadcast: bool | None = ...,
+        message_effect_id: str | None = ...,
+        reply_parameters: ReplyParameters | None = ...,
+        suggested_post_parameters: SuggestedPostParameters | None = ...,
+        ephemeral_message_parameters: EphemeralMessageParameters | None = ...,
+    ) -> SendPhoto: ...
+    @overload
+    def send(
+        self: MediaMessageScreen[InputMediaVideo],
+        chat_id: ChatIdUnion,
+        *,
+        business_connection_id: str | None = ...,
+        message_thread_id: int | None = ...,
+        direct_messages_topic_id: int | None = ...,
+        disable_notification: bool | None = ...,
+        protect_content: bool | Default | None = ...,
+        allow_paid_broadcast: bool | None = ...,
+        message_effect_id: str | None = ...,
+        reply_parameters: ReplyParameters | None = ...,
+        suggested_post_parameters: SuggestedPostParameters | None = ...,
+        ephemeral_message_parameters: EphemeralMessageParameters | None = ...,
+    ) -> SendVideo: ...
+    @overload
+    def send(
+        self: MediaMessageScreen[InputMediaAnimation],
+        chat_id: ChatIdUnion,
+        *,
+        business_connection_id: str | None = ...,
+        message_thread_id: int | None = ...,
+        direct_messages_topic_id: int | None = ...,
+        disable_notification: bool | None = ...,
+        protect_content: bool | Default | None = ...,
+        allow_paid_broadcast: bool | None = ...,
+        message_effect_id: str | None = ...,
+        reply_parameters: ReplyParameters | None = ...,
+        suggested_post_parameters: SuggestedPostParameters | None = ...,
+        ephemeral_message_parameters: EphemeralMessageParameters | None = ...,
+    ) -> SendAnimation: ...
+    @overload
+    def send(
+        self: MediaMessageScreen[InputMediaAudio],
+        chat_id: ChatIdUnion,
+        *,
+        business_connection_id: str | None = ...,
+        message_thread_id: int | None = ...,
+        direct_messages_topic_id: int | None = ...,
+        disable_notification: bool | None = ...,
+        protect_content: bool | Default | None = ...,
+        allow_paid_broadcast: bool | None = ...,
+        message_effect_id: str | None = ...,
+        reply_parameters: ReplyParameters | None = ...,
+        suggested_post_parameters: SuggestedPostParameters | None = ...,
+        ephemeral_message_parameters: EphemeralMessageParameters | None = ...,
+    ) -> SendAudio: ...
+    @overload
+    def send(
+        self: MediaMessageScreen[InputMediaDocument],
+        chat_id: ChatIdUnion,
+        *,
+        business_connection_id: str | None = ...,
+        message_thread_id: int | None = ...,
+        direct_messages_topic_id: int | None = ...,
+        disable_notification: bool | None = ...,
+        protect_content: bool | Default | None = ...,
+        allow_paid_broadcast: bool | None = ...,
+        message_effect_id: str | None = ...,
+        reply_parameters: ReplyParameters | None = ...,
+        suggested_post_parameters: SuggestedPostParameters | None = ...,
+        ephemeral_message_parameters: EphemeralMessageParameters | None = ...,
+    ) -> SendDocument: ...
+    @overload
+    def send(
+        self: MediaMessageScreen[InputMediaLivePhoto],
+        chat_id: ChatIdUnion,
+        *,
+        business_connection_id: str | None = ...,
+        message_thread_id: int | None = ...,
+        direct_messages_topic_id: int | None = ...,
+        disable_notification: bool | None = ...,
+        protect_content: bool | Default | None = ...,
+        allow_paid_broadcast: bool | None = ...,
+        message_effect_id: str | None = ...,
+        reply_parameters: ReplyParameters | None = ...,
+        suggested_post_parameters: SuggestedPostParameters | None = ...,
+        ephemeral_message_parameters: EphemeralMessageParameters | None = ...,
+    ) -> SendLivePhoto: ...
+    def send(
+        self,
+        chat_id: ChatIdUnion,
+        *,
+        business_connection_id: str | None = None,
+        message_thread_id: int | None = None,
+        direct_messages_topic_id: int | None = None,
+        disable_notification: bool | None = None,
+        protect_content: bool | Default | None = Default("protect_content"),
+        allow_paid_broadcast: bool | None = None,
+        message_effect_id: str | None = None,
+        reply_parameters: ReplyParameters | None = None,
+        suggested_post_parameters: SuggestedPostParameters | None = None,
+        ephemeral_message_parameters: EphemeralMessageParameters | None = None,
+    ) -> (
+        SendPhoto | SendVideo | SendAnimation | SendAudio | SendDocument | SendLivePhoto
+    ):
+        media, reply_markup = self.__screen_values__
+        common: dict[str, Any] = {
+            "chat_id": chat_id,
+            "business_connection_id": business_connection_id,
+            "message_thread_id": message_thread_id,
+            "direct_messages_topic_id": direct_messages_topic_id,
+            "disable_notification": disable_notification,
+            "protect_content": protect_content,
+            "allow_paid_broadcast": allow_paid_broadcast,
+            "message_effect_id": message_effect_id,
+            "reply_parameters": reply_parameters,
+            "suggested_post_parameters": suggested_post_parameters,
+            "ephemeral_message_parameters": ephemeral_message_parameters,
+            "reply_markup": reply_markup,
+        }
+        if isinstance(media, InputMediaPhoto):
+            return SendPhoto(
+                photo=media.media,
+                caption=media.caption,
+                parse_mode=media.parse_mode,
+                caption_entities=media.caption_entities,
+                show_caption_above_media=media.show_caption_above_media,
+                has_spoiler=media.has_spoiler,
+                **common,
+            )
+        if isinstance(media, InputMediaVideo):
+            return SendVideo(
+                video=media.media,
+                thumbnail=media.thumbnail,
+                cover=media.cover,
+                start_timestamp=media.start_timestamp,
+                caption=media.caption,
+                parse_mode=media.parse_mode,
+                caption_entities=media.caption_entities,
+                show_caption_above_media=media.show_caption_above_media,
+                width=media.width,
+                height=media.height,
+                duration=media.duration,
+                supports_streaming=media.supports_streaming,
+                has_spoiler=media.has_spoiler,
+                **common,
+            )
+        if isinstance(media, InputMediaAnimation):
+            return SendAnimation(
+                animation=media.media,
+                thumbnail=media.thumbnail,
+                caption=media.caption,
+                parse_mode=media.parse_mode,
+                caption_entities=media.caption_entities,
+                show_caption_above_media=media.show_caption_above_media,
+                width=media.width,
+                height=media.height,
+                duration=media.duration,
+                has_spoiler=media.has_spoiler,
+                **common,
+            )
+        if isinstance(media, InputMediaAudio):
+            return SendAudio(
+                audio=media.media,
+                thumbnail=media.thumbnail,
+                caption=media.caption,
+                parse_mode=media.parse_mode,
+                caption_entities=media.caption_entities,
+                duration=media.duration,
+                performer=media.performer,
+                title=media.title,
+                **common,
+            )
+        if isinstance(media, InputMediaDocument):
+            return SendDocument(
+                document=media.media,
+                thumbnail=media.thumbnail,
+                caption=media.caption,
+                parse_mode=media.parse_mode,
+                caption_entities=media.caption_entities,
+                disable_content_type_detection=media.disable_content_type_detection,
+                **common,
+            )
+        if isinstance(media, InputMediaLivePhoto):
+            return SendLivePhoto(
+                live_photo=media.media,
+                photo=media.photo,
+                caption=media.caption,
+                parse_mode=media.parse_mode,
+                caption_entities=media.caption_entities,
+                show_caption_above_media=media.show_caption_above_media,
+                has_spoiler=media.has_spoiler,
+                **common,
+            )
+        raise TypeError(
+            f"{type(self).__name__}.create_media() returned unsupported media "
+            f"{type(media).__name__}"
+        )
+
+
+class EditableMediaMessageScreen(Generic[MediaT], MediaMessageScreen[MediaT]):
+    def create_reply_markup(self) -> InlineKeyboardMarkup | None:
+        return None
+
+    @overload
+    def edit_media(self, *, message: Message) -> EditMessageMedia: ...
+    @overload
+    def edit_media(
+        self,
+        *,
+        chat_id: ChatIdUnion,
+        message_id: int,
+        business_connection_id: str | None = ...,
+    ) -> EditMessageMedia: ...
+    @overload
+    def edit_media(self, *, inline_message_id: str) -> EditMessageMedia: ...
+    def edit_media(
+        self,
+        message: Message | None = None,
+        chat_id: ChatIdUnion | None = None,
+        message_id: int | None = None,
+        inline_message_id: str | None = None,
+        business_connection_id: str | None = None,
+    ) -> EditMessageMedia:
+        if (chat_id is None or message_id is None) and not inline_message_id:
+            if message is None:
+                raise ValueError(
+                    "message or chat_id and message_id "
+                    "or inline_message_id must be passed"
+                )
+
+            chat_id = message.chat.id
+            message_id = message.message_id
+            business_connection_id = message.business_connection_id
+
+        media, reply_markup = self.__screen_values__
+        return EditMessageMedia(
+            media=media,
+            business_connection_id=business_connection_id,
+            chat_id=chat_id,
+            message_id=message_id,
+            inline_message_id=inline_message_id,
+            reply_markup=cast(InlineKeyboardMarkup | None, reply_markup),
         )
 
 

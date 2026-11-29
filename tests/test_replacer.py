@@ -4,25 +4,31 @@ from typing import Any
 import pytest
 from aiogram.methods import (
     DeleteMessage,
+    EditMessageMedia,
     EditMessageReplyMarkup,
     EditMessageText,
     SendMessage,
+    SendPhoto,
     SendWidget,
     TelegramMethod,
 )
 from aiogram.types import (
     Chat,
+    Dice,
     DirectMessagesTopic,
     InaccessibleMessage,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputMediaPhoto,
     PhotoSize,
     RichMessage,
 )
 from aiogram.types import Widget as TelegramWidget
 
 from aiogram_screens import (
+    EditableMediaMessageScreen,
     EditableTextMessageScreen,
+    MediaMessageScreen,
     NewReplyParameters,
     Replacer,
     TextMessageScreen,
@@ -43,6 +49,19 @@ class Plain(TextMessageScreen[str]):
 class Editable(EditableTextMessageScreen[str]):
     def create_text(self) -> str:
         return "editable"
+
+    def create_reply_markup(self) -> InlineKeyboardMarkup:
+        return KEYBOARD
+
+
+class PlainPhoto(MediaMessageScreen[InputMediaPhoto]):
+    def create_media(self) -> InputMediaPhoto:
+        return InputMediaPhoto(media="photo-id", caption="photo")
+
+
+class EditablePhoto(EditableMediaMessageScreen[InputMediaPhoto]):
+    def create_media(self) -> InputMediaPhoto:
+        return InputMediaPhoto(media="photo-id", caption="photo")
 
     def create_reply_markup(self) -> InlineKeyboardMarkup:
         return KEYBOARD
@@ -143,6 +162,31 @@ async def test_replace_inaccessible_message(
     assert method.message_thread_id is None
 
 
+async def test_replace_media(safe_call: FakeSafeCall, make_message: Any) -> None:
+    method = await Replacer(PlainPhoto()).replace(make_message())
+    assert safe_call.types == [DeleteMessage]
+    assert isinstance(method, SendPhoto)
+    assert (method.chat_id, method.photo, method.caption) == (
+        100,
+        "photo-id",
+        "photo",
+    )
+
+
+@pytest.mark.usefixtures("safe_call")
+async def test_replace_media_copies_message_context(make_message: Any) -> None:
+    message = make_message(
+        business_connection_id="biz",
+        message_thread_id=7,
+        direct_messages_topic=DirectMessagesTopic(topic_id=3),
+    )
+    method = await Replacer(PlainPhoto()).replace(message)
+    assert isinstance(method, SendPhoto)
+    assert method.business_connection_id == "biz"
+    assert method.message_thread_id == 7
+    assert method.direct_messages_topic_id == 3
+
+
 async def test_replace_widget(safe_call: FakeSafeCall, make_message: Any) -> None:
     method = await Replacer(WidgetScreenFixture()).replace(make_message())
     assert safe_call.types == [DeleteMessage]
@@ -195,6 +239,60 @@ async def test_edit_or_replace_edits_rich_message(
     method = await Replacer(Editable()).edit_or_replace(message)
     assert safe_call.calls == []
     assert isinstance(method, EditMessageText)
+
+
+async def test_edit_or_replace_edits_media_message(
+    safe_call: FakeSafeCall, make_message: Any
+) -> None:
+    message = make_message(
+        text=None,
+        photo=[PhotoSize(file_id="f", file_unique_id="u", width=1, height=1)],
+    )
+    method = await Replacer(EditablePhoto()).edit_or_replace(message)
+    assert safe_call.calls == []
+    assert isinstance(method, EditMessageMedia)
+    assert isinstance(method.media, InputMediaPhoto)
+    assert method.media.media == "photo-id"
+    assert method.reply_markup == KEYBOARD
+
+
+async def test_edit_or_replace_replaces_text_with_media(
+    safe_call: FakeSafeCall, make_message: Any
+) -> None:
+    # EditMessageMedia can turn a text message into a media one.
+    method = await Replacer(EditablePhoto()).edit_or_replace(make_message())
+    assert safe_call.calls == []
+    assert isinstance(method, EditMessageMedia)
+
+
+async def test_edit_or_replace_replaces_plain_media_screen(
+    safe_call: FakeSafeCall, make_message: Any
+) -> None:
+    message = make_message(
+        text=None,
+        photo=[PhotoSize(file_id="f", file_unique_id="u", width=1, height=1)],
+    )
+    method = await Replacer(PlainPhoto()).edit_or_replace(message)
+    assert safe_call.types == [DeleteMessage]
+    assert isinstance(method, SendPhoto)
+
+
+async def test_edit_or_replace_replaces_uneditable_media_message(
+    safe_call: FakeSafeCall, make_message: Any
+) -> None:
+    # Dice messages can't be edited into media with EditMessageMedia.
+    message = make_message(text=None, dice=Dice(emoji="🎲", value=1))
+    method = await Replacer(EditablePhoto()).edit_or_replace(message)
+    assert safe_call.types == [DeleteMessage]
+    assert isinstance(method, SendPhoto)
+
+
+@pytest.mark.usefixtures("safe_call")
+async def test_edit_or_replace_media_inaccessible_message(
+    inaccessible: InaccessibleMessage,
+) -> None:
+    method = await Replacer(EditablePhoto()).edit_or_replace(inaccessible)
+    assert isinstance(method, SendPhoto)
 
 
 async def test_edit_or_replace_replaces_media_message(
@@ -292,6 +390,33 @@ async def test_new_inaccessible_message(
     method = await Replacer(Plain()).new(inaccessible)
     assert safe_call.calls == []
     assert method.chat_id == 100
+
+
+async def test_new_media_removes_old_markup(
+    safe_call: FakeSafeCall, make_message: Any
+) -> None:
+    method = await Replacer(PlainPhoto()).new(
+        make_message(message_thread_id=7),
+        reply_parameters=NewReplyParameters(allow_sending_without_reply=True),
+    )
+    assert safe_call.types == [EditMessageReplyMarkup]
+    assert isinstance(method, SendPhoto)
+    assert method.chat_id == 100
+    assert method.message_thread_id == 7
+    assert method.reply_parameters is not None
+    assert method.reply_parameters.message_id == 42
+    assert method.reply_parameters.chat_id == 100
+    assert method.reply_parameters.allow_sending_without_reply is True
+
+
+async def test_new_media_inaccessible_message(
+    safe_call: FakeSafeCall, inaccessible: InaccessibleMessage
+) -> None:
+    method = await Replacer(PlainPhoto()).new(inaccessible)
+    assert safe_call.calls == []
+    assert isinstance(method, SendPhoto)
+    assert method.chat_id == 100
+    assert method.reply_parameters is None
 
 
 async def test_new_widget_removes_old_markup(
