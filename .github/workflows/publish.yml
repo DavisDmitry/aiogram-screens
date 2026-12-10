@@ -20,7 +20,7 @@ jobs:
           ref: ${{ github.event.release.tag_name }}
           persist-credentials: false
       # setup-uv doesn't publish major tags, only full versions.
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-suffix: publish
