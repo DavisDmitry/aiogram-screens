@@ -400,6 +400,53 @@ old message's business connection, thread and topic just like text screens.
 
 The deletion uses `safe_call`, so a failure is logged, not raised.
 
+## `HtmlFormatter`
+
+`HtmlFormatter` formats text with the usual `str.format` syntax and escapes
+every substituted value for Telegram's HTML parse mode, so user data can't
+inject tags:
+
+```python
+from aiogram_screens import HtmlFormatter
+
+fmt = HtmlFormatter()
+fmt.format("Hello, <b>{name}</b>!", name="John & Jane")
+# "Hello, <b>John &amp; Jane</b>!"
+```
+
+It escapes `&`, `<` and `>`; quotes are left as is. Attribute and index access
+(`{user.name}`, `{items[0]}`) is resolved on the original object, and only the
+resulting value is escaped. Format specs (`{value:>10}`) and conversions
+(`{value!r}`) apply to the escaped text.
+
+Field names in `no_escape` are inserted verbatim, without escaping or type
+transformation. The check uses the top-level field name, so `no_escape={"user"}`
+also covers `{user.name}`; positional fields (`{0}`) can't opt out:
+
+```python
+fmt = HtmlFormatter(no_escape={"signature"})
+fmt.format("{signature}", signature="<i>...</i>")  # inserted as is
+```
+
+`type_transformers` maps an exact type to a renderer. Lookup uses
+`type(value)`, not `isinstance`, so a transformer for `int` doesn't apply to
+`bool` or subclasses. A transformer replaces the escaping, so it must return
+safe HTML:
+
+```python
+from datetime import date
+
+fmt = HtmlFormatter(type_transformers=[(date, lambda value: value.isoformat())])
+```
+
+`extend()` returns a new formatter with extra rules and leaves the original
+unchanged. Types that are already registered are replaced:
+
+```python
+fmt = HtmlFormatter()
+extended = fmt.extend(no_escape={"signature"}, type_transformers=[(int, str)])
+```
+
 ## `safe_call`
 
 `safe_call` awaits a bound Telegram method and returns `(True, result)` on
